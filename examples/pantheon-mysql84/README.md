@@ -1,29 +1,14 @@
-# Pantheon MySQL 8.4 (local only)
+# Pantheon MySQL 8.4 Example
 
-This fixture starts the real Pantheon recipe using `database.type: mysql` and
-`database.version: 8.4` from `pantheon.yml`, with PHP 8.4. Fake site metadata
-means no Pantheon account, machine token, or remote site is needed. Cache, edge,
-and search services are disabled. No pull/push command contacts Pantheon.
+This example exists primarily to test the following documentation:
 
-Run commands from this directory after installing this checkout's npm dependencies.
-Install the MySQL service plugin explicitly with `lando plugin-add @lando/mysql@1.6.0`
-(or `lando setup` with `setup.plugins.@lando/mysql=1.6.0`). It is intentionally a
-CI/setup prerequisite, not an extra Pantheon production dependency. The Landofile
-loads Pantheon and MariaDB from this checkout, while MySQL comes from that explicit
-installation. CI installs it even though `setup.skipCommonPlugins=true`.
+* [Pantheon Recipe - MySQL 8.4](https://docs.lando.dev/plugins/pantheon/config.html#mysql-8-4)
 
-Verified locally with MySQL plugin 1.6.0 and core 3.26.9, which omits the unset
-`MYSQL_AUTHENTICATION_PLUGIN` variable when writing Compose YAML. The [upstream fix](https://github.com/lando/mysql/commit/09954c0925e2c63b7cc84fcad8595a02cfa31dcd)
-makes that omission explicit in the service plugin. Both stable/edge CI cells
-are configured below; this local run does not establish their CI results. Do not
-substitute a custom database image, Compose authentication overrides, or a stale
-externally installed service plugin.
-
-Execute just this fixture with `leia examples/pantheon-mysql84/README.md
--c 'Destroy tests' --shell bash --stdin` from the repository root.
-The teardown affects only this app; it deliberately never calls `lando poweroff`.
+This is a local-only example and requires no Pantheon credentials. Install this checkout's npm dependencies and the MySQL service plugin (`lando plugin-add @lando/mysql@1.6.0`) before running it.
 
 ## Start up tests
+
+Run the following commands to get up and running with this example.
 
 ```bash
 # Should start the Pantheon MySQL 8.4 recipe without remote credentials
@@ -31,6 +16,8 @@ lando start
 ```
 
 ## Verification commands
+
+Run the following commands to validate things are rolling as they should.
 
 ```bash
 # Should use the Pantheon PHP 8.4 appserver
@@ -49,13 +36,9 @@ lando exec appserver -- bash /app/verify-local-sync.sh
 bash verify-roundtrip.sh
 ```
 
-The helper test probes the image's actual `mysql` and `mysqldump` binaries,
-checks their capability-selected flags, and connects to **database** as Pantheon's
-non-root user. It empties the table before import and verifies both Unicode values
-afterwards. This covers the local TLS compatibility and `--no-tablespaces` path;
-it does **not** claim end-to-end remote Pantheon pull/push coverage.
-
 ## Destroy tests
+
+Run the following commands to trash this app like nothing ever happened.
 
 ```bash
 # Should destroy only this example's containers, network, and data
