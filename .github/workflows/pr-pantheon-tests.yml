@@ -9,47 +9,51 @@ on:
         required: true
         default: '3-edge'
         type: string
+      run-remote-tests:
+        description: 'Allow tests that modify shared Pantheon sites and SSH keys'
+        required: false
+        default: false
+        type: boolean
 
 jobs:
   leia-tests:
-    runs-on: ${{ matrix.os }}
+    runs-on: ubuntu-24.04
     # Queue each fixture's stable/edge pair as one unit; newer pending runs may replace older pairs.
     concurrency:
       group: pantheon-fixture-${{ matrix.leia-test }}
       cancel-in-progress: false
     env:
       TERM: xterm
-      PANTHEON_MACHINE_TOKEN: ${{ secrets.PANTHEON_MACHINE_TOKEN }}
     strategy:
       fail-fast: false
       matrix:
+        # Local fixtures always run; remote fixture pairs require explicit opt-in.
         leia-test:
-          - examples/drupal7
-          - examples/drupal9
-          - examples/drupal10
-          - examples/drupal11
-          - examples/init
           - examples/pantheon-downstreamer-1
           - examples/pantheon-downstreamer-2
           - examples/pantheon-drush-uri
           - examples/pantheon-php-warning
           - examples/frontend-build
-          - examples/wordpress
-          - examples/wordpressnetworkdomain
-          # - examples/wordpressnetworkfolder
-        os:
-          - ubuntu-24.04
-        node-version:
-          - '20'
+        include: >-
+          ${{ fromJSON(github.event_name == 'workflow_dispatch' && inputs.run-remote-tests &&
+          '[
+          {"leia-test":"examples/drupal7","remote":true},
+          {"leia-test":"examples/drupal9","remote":true},
+          {"leia-test":"examples/drupal10","remote":true},
+          {"leia-test":"examples/drupal11","remote":true},
+          {"leia-test":"examples/init","remote":true},
+          {"leia-test":"examples/wordpress","remote":true},
+          {"leia-test":"examples/wordpressnetworkdomain","remote":true}
+          ]' || '[]') }}
 
     steps:
       # Install deps and cache
       - name: Checkout code
         uses: actions/checkout@v7
-      - name: Install node ${{ matrix.node-version }}
+      - name: Install node 20
         uses: actions/setup-node@v7
         with:
-          node-version: ${{ matrix.node-version }}
+          node-version: '20'
           cache: npm
       - name: Install NPM dependencies
         run: npm clean-install --production --prefer-offline --frozen-lockfile
@@ -60,6 +64,7 @@ jobs:
           version: dev
           sync: false
       - name: Stagger Pantheon API requests
+        if: matrix.remote
         shell: bash
         env:
           FIXTURE: ${{ matrix.leia-test }}
@@ -82,6 +87,8 @@ jobs:
         id: tests-stable
         if: steps.setup-stable.outcome == 'success'
         continue-on-error: true
+        env:
+          PANTHEON_MACHINE_TOKEN: ${{ matrix.remote && github.event_name == 'workflow_dispatch' && inputs.run-remote-tests && secrets.PANTHEON_MACHINE_TOKEN || '' }}
         uses: lando/run-leia-action@v2
         with:
           leia-test: "./${{ matrix.leia-test }}/README.md"
@@ -106,6 +113,8 @@ jobs:
         id: tests-edge
         if: steps.setup-edge.outcome == 'success'
         continue-on-error: true
+        env:
+          PANTHEON_MACHINE_TOKEN: ${{ matrix.remote && github.event_name == 'workflow_dispatch' && inputs.run-remote-tests && secrets.PANTHEON_MACHINE_TOKEN || '' }}
         uses: lando/run-leia-action@v2
         with:
           leia-test: "./${{ matrix.leia-test }}/README.md"
