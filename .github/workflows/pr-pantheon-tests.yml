@@ -23,8 +23,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Automatic/default runs cover only the credential-free local fixture.
-        # Additional cells exist only after explicit manual consent, not as skipped jobs.
+        # Automatic/default runs cover all six credential-free local fixtures.
+        # Remote cells exist only after explicit manual consent, not as skipped jobs.
         leia-test: >-
           ${{ fromJSON(github.event_name == 'workflow_dispatch' && inputs.run-remote-tests &&
           '[
@@ -41,7 +41,14 @@ jobs:
           "examples/frontend-build",
           "examples/wordpress",
           "examples/wordpressnetworkdomain"
-          ]' || '["examples/pantheon-mysql84"]') }}
+          ]' || '[
+          "examples/pantheon-downstreamer-1",
+          "examples/pantheon-downstreamer-2",
+          "examples/pantheon-drush-uri",
+          "examples/pantheon-php-warning",
+          "examples/pantheon-mysql84",
+          "examples/frontend-build"
+          ]') }}
         lando-version:
           - 3-edge
           - 3-stable
@@ -81,7 +88,10 @@ jobs:
         if: matrix.leia-test == 'examples/pantheon-mysql84'
         run: lando plugin-add @lando/mysql@1.6.0
       - name: Stagger start to avoid Pantheon API burst
-        if: matrix.leia-test != 'examples/pantheon-mysql84'
+        # Local fixtures do not share Pantheon sites or SSH keys.
+        if: >-
+          contains(fromJSON('["examples/drupal7", "examples/drupal9", "examples/drupal10", "examples/drupal11",
+          "examples/init", "examples/wordpress", "examples/wordpressnetworkdomain"]'), matrix.leia-test)
         shell: bash
         run: |
           # Deterministic per-cell delay. Separate windows per lando-version

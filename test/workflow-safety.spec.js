@@ -32,6 +32,24 @@ describe('Workflow publication safety', () => {
   const build = images.jobs.buildx.steps.find(step => step.uses === 'docker/build-push-action@v7');
   const login = images.jobs.buildx.steps.find(step => step.uses === 'docker/login-action@v4');
   const leia = job.steps.find(step => step.uses === 'lando/run-leia-action@v2');
+  const stagger = job.steps.find(step => step.name === 'Stagger start to avoid Pantheon API burst');
+  const localFixtures = [
+    'examples/pantheon-downstreamer-1',
+    'examples/pantheon-downstreamer-2',
+    'examples/pantheon-drush-uri',
+    'examples/pantheon-php-warning',
+    'examples/pantheon-mysql84',
+    'examples/frontend-build',
+  ];
+  const remoteFixtures = [
+    'examples/drupal7',
+    'examples/drupal9',
+    'examples/drupal10',
+    'examples/drupal11',
+    'examples/init',
+    'examples/wordpress',
+    'examples/wordpressnetworkdomain',
+  ];
   const scenarios = [
     {name: 'pull request', event: 'pull_request', ref: 'refs/pull/375/merge', optIn: false, remote: false, publish: false},
     {name: 'default dispatch', event: 'workflow_dispatch', ref: 'refs/heads/main', optIn: false, remote: false, publish: false},
@@ -51,14 +69,15 @@ describe('Workflow publication safety', () => {
       assert.strictEqual(evaluate(login.if, context), scenario.publish);
       assert.strictEqual(evaluate(build.with.push, context), scenario.publish);
       const fixtures = Array.from(evaluate(job.strategy.matrix['leia-test'], context));
-      assert.strictEqual(fixtures.length, scenario.remote ? 13 : 1);
-      assert.strictEqual(fixtures.length * job.strategy.matrix['lando-version'].length, scenario.remote ? 26 : 2);
-      assert(fixtures.includes('examples/pantheon-mysql84'));
+      const expectedFixtures = scenario.remote ? localFixtures.concat(remoteFixtures) : localFixtures.slice();
+      assert.deepStrictEqual(fixtures.sort(), expectedFixtures.sort());
+      assert.strictEqual(fixtures.length * job.strategy.matrix['lando-version'].length, scenario.remote ? 26 : 12);
       for (const fixture of fixtures) {
         context.matrix = {'leia-test': fixture};
-        const needsToken = /examples\/(drupal7|drupal9|drupal10|drupal11|init|wordpress|wordpressnetworkdomain)$/.test(fixture);
+        const needsToken = remoteFixtures.includes(fixture);
         const expected = scenario.remote && needsToken ? 'synthetic-token' : '';
         assert.strictEqual(evaluate(leia.env.PANTHEON_MACHINE_TOKEN, context), expected);
+        assert.strictEqual(evaluate(stagger.if, context), needsToken);
       }
     });
   }
