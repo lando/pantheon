@@ -17,54 +17,44 @@ on:
 
 jobs:
   leia-tests:
-    runs-on: ${{ matrix.os }}
+    runs-on: ubuntu-24.04
+    # Queue each fixture's stable/edge pair as one unit; newer pending runs may replace older pairs.
+    concurrency:
+      group: pantheon-fixture-${{ matrix.leia-test }}
+      cancel-in-progress: false
     env:
       TERM: xterm
     strategy:
       fail-fast: false
       matrix:
-        # Automatic/default runs cover all six credential-free local fixtures.
-        # Remote cells exist only after explicit manual consent, not as skipped jobs.
-        leia-test: >-
+        # Local fixtures always run; remote fixture pairs require explicit opt-in.
+        leia-test:
+          - examples/pantheon-downstreamer-1
+          - examples/pantheon-downstreamer-2
+          - examples/pantheon-drush-uri
+          - examples/pantheon-php-warning
+          - examples/frontend-build
+          - examples/pantheon-mysql84
+        include: >-
           ${{ fromJSON(github.event_name == 'workflow_dispatch' && inputs.run-remote-tests &&
           '[
-          "examples/drupal7",
-          "examples/drupal9",
-          "examples/drupal10",
-          "examples/drupal11",
-          "examples/init",
-          "examples/pantheon-downstreamer-1",
-          "examples/pantheon-downstreamer-2",
-          "examples/pantheon-drush-uri",
-          "examples/pantheon-php-warning",
-          "examples/pantheon-mysql84",
-          "examples/frontend-build",
-          "examples/wordpress",
-          "examples/wordpressnetworkdomain"
-          ]' || '[
-          "examples/pantheon-downstreamer-1",
-          "examples/pantheon-downstreamer-2",
-          "examples/pantheon-drush-uri",
-          "examples/pantheon-php-warning",
-          "examples/pantheon-mysql84",
-          "examples/frontend-build"
-          ]') }}
-        lando-version:
-          - 3-edge
-          - 3-stable
-        os:
-          - ubuntu-24.04
-        node-version:
-          - '20'
+          {"leia-test":"examples/drupal7","remote":true},
+          {"leia-test":"examples/drupal9","remote":true},
+          {"leia-test":"examples/drupal10","remote":true},
+          {"leia-test":"examples/drupal11","remote":true},
+          {"leia-test":"examples/init","remote":true},
+          {"leia-test":"examples/wordpress","remote":true},
+          {"leia-test":"examples/wordpressnetworkdomain","remote":true}
+          ]' || '[]') }}
 
     steps:
       # Install deps and cache
       - name: Checkout code
         uses: actions/checkout@v7
-      - name: Install node ${{ matrix.node-version }}
+      - name: Install node 20
         uses: actions/setup-node@v7
         with:
-          node-version: ${{ matrix.node-version }}
+          node-version: '20'
           cache: npm
       - name: Install NPM dependencies
         run: npm clean-install --production --prefer-offline --frozen-lockfile
@@ -74,54 +64,84 @@ jobs:
           lando-plugin: true
           version: dev
           sync: false
-      - name: Setup lando ${{ matrix.lando-version }}
+      - name: Stagger Pantheon API requests
+        if: matrix.remote
+        shell: bash
+        env:
+          FIXTURE: ${{ matrix.leia-test }}
+        run: |
+          HASH=$(echo -n "$FIXTURE" | cksum | cut -d' ' -f1)
+          sleep "$(( HASH % 120 ))"
+      # Each Leia invocation includes its own setup and Destroy tests sections.
+      - name: Setup Lando 3-stable
+        id: setup-stable
+        continue-on-error: true
         uses: lando/setup-lando@v3
         with:
-          lando-version: ${{ matrix.lando-version }}
+          lando-version: 3-stable
           lando-version-file: ''
           config: |
             setup.skipCommonPlugins=true
             setup.plugins.@lando/pantheon=/home/runner/work/pantheon/pantheon
           telemetry: false
-      # Not bundled under Pantheon; common plugins are deliberately skipped above.
-      - name: Install MySQL service for the local MySQL 8.4 example
-        if: matrix.leia-test == 'examples/pantheon-mysql84'
+      - name: Install MySQL service (3-stable)
+        id: mysql-stable
+        if: steps.setup-stable.outcome == 'success' && matrix.leia-test == 'examples/pantheon-mysql84'
+        continue-on-error: true
         run: lando plugin-add @lando/mysql@1.6.0
-      - name: Stagger start to avoid Pantheon API burst
-        # Local fixtures do not share Pantheon sites or SSH keys.
+      - name: Run Leia Tests (3-stable)
+        id: tests-stable
         if: >-
-          contains(fromJSON('["examples/drupal7", "examples/drupal9", "examples/drupal10", "examples/drupal11",
-          "examples/init", "examples/wordpress", "examples/wordpressnetworkdomain"]'), matrix.leia-test)
-        shell: bash
-        run: |
-          # Deterministic per-cell delay. Separate windows per lando-version
-          # keep the 3-stable variant from racing the 3-edge variant of the
-          # same example on shared Pantheon SSH-key cleanup:
-          #   3-stable -> 0-119s   (finishes well before edge starts)
-          #   3-edge   -> 300-419s (starts after stable has torn down)
-          KEY="${{ matrix.leia-test }}-${{ matrix.lando-version }}"
-          HASH=$(echo -n "$KEY" | cksum | cut -d' ' -f1)
-          if [ "${{ matrix.lando-version }}" = "3-stable" ]; then
-            DELAY=$(( HASH % 120 ))
-          else
-            DELAY=$(( 300 + (HASH % 120) ))
-          fi
-          echo "Sleeping ${DELAY}s before starting (key: $KEY)"
-          sleep "$DELAY"
-      - name: Run Leia Tests
+          steps.setup-stable.outcome == 'success' &&
+          (matrix.leia-test != 'examples/pantheon-mysql84' || steps.mysql-stable.outcome == 'success')
+        continue-on-error: true
         env:
-          # Never pass the machine token to local cells or automatic runs.
-          PANTHEON_MACHINE_TOKEN: >-
-            ${{ github.event_name == 'workflow_dispatch' && inputs.run-remote-tests &&
-            contains(fromJSON('["examples/drupal7", "examples/drupal9", "examples/drupal10", "examples/drupal11",
-            "examples/init", "examples/wordpress", "examples/wordpressnetworkdomain"]'), matrix.leia-test) &&
-            secrets.PANTHEON_MACHINE_TOKEN || '' }}
+          PANTHEON_MACHINE_TOKEN: ${{ matrix.remote && github.event_name == 'workflow_dispatch' && inputs.run-remote-tests && secrets.PANTHEON_MACHINE_TOKEN || '' }}
         uses: lando/run-leia-action@v2
         with:
-          # Match the lockfile when the production-only install omits local Leia.
-          version: 1.0.0-beta.4
           leia-test: "./${{ matrix.leia-test }}/README.md"
           cleanup-header: "Destroy tests"
           retry: 3
           shell: bash
           stdin: true
+          # npm ci --production skips the local dev Leia; pin the global fallback to the lockfile version (latest needs Node >=24).
+          version: '1.0.0-beta.4'
+      - name: Setup Lando 3-edge
+        id: setup-edge
+        continue-on-error: true
+        uses: lando/setup-lando@v3
+        with:
+          lando-version: 3-edge
+          lando-version-file: ''
+          config: |
+            setup.skipCommonPlugins=true
+            setup.plugins.@lando/pantheon=/home/runner/work/pantheon/pantheon
+          telemetry: false
+      - name: Install MySQL service (3-edge)
+        id: mysql-edge
+        if: steps.setup-edge.outcome == 'success' && matrix.leia-test == 'examples/pantheon-mysql84'
+        continue-on-error: true
+        run: lando plugin-add @lando/mysql@1.6.0
+      - name: Run Leia Tests (3-edge)
+        id: tests-edge
+        if: >-
+          steps.setup-edge.outcome == 'success' &&
+          (matrix.leia-test != 'examples/pantheon-mysql84' || steps.mysql-edge.outcome == 'success')
+        continue-on-error: true
+        env:
+          PANTHEON_MACHINE_TOKEN: ${{ matrix.remote && github.event_name == 'workflow_dispatch' && inputs.run-remote-tests && secrets.PANTHEON_MACHINE_TOKEN || '' }}
+        uses: lando/run-leia-action@v2
+        with:
+          leia-test: "./${{ matrix.leia-test }}/README.md"
+          cleanup-header: "Destroy tests"
+          retry: 3
+          shell: bash
+          stdin: true
+          # npm ci --production skips the local dev Leia; pin the global fallback to the lockfile version (latest needs Node >=24).
+          version: '1.0.0-beta.4'
+      - name: Require both Lando variants
+        if: ${{ !cancelled() }}
+        env:
+          STABLE: ${{ steps.tests-stable.outcome }}
+          EDGE: ${{ steps.tests-edge.outcome }}
+        run: test "$STABLE" = success && test "$EDGE" = success

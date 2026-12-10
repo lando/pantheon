@@ -3,9 +3,9 @@
 set -e
 
 # Get the lando logger
-PANTHEON_HELPERS_DIR=${LANDO_PANTHEON_HELPERS_DIR:-/helpers}
+PANTHEON_HELPERS_DIR="$(dirname "${BASH_SOURCE[0]}")"
 . "$PANTHEON_HELPERS_DIR/log.sh"
-. "$(dirname "${BASH_SOURCE[0]}")/pantheon-local-database.sh"
+. "$PANTHEON_HELPERS_DIR/pantheon-local-database.sh"
 
 # Set the module
 LANDO_MODULE="pantheon"
@@ -135,7 +135,8 @@ fi
 
 
 # Get the database
-if [ "$DATABASE" != "none" ]; then (
+if [ "$DATABASE" != "none" ]; then
+(
   # Keep pipeline failure handling and temporary-file cleanup scoped to DB sync.
   set -o pipefail
   DB_DUMP=$(mktemp)
@@ -198,7 +199,8 @@ EOF
     echo "Doing the ole post-migration search-replace on Wordpress ... Network Style! The --url param will be $ENV-$SITE.pantheonsite.io"
     cd /app && wp search-replace "${ENV}-${SITE}.pantheonsite.io" "${LANDO_APP_NAME}.${LANDO_DOMAIN}" --url="http://${ENV}-${SITE}.pantheonsite.io" --network --skip-plugins --skip-themes
   fi
-) fi
+)
+fi
 
 # Get the files
 if [ "$FILES" != "none" ]; then

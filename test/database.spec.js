@@ -12,7 +12,7 @@ const expect = chai.expect;
 describe('database', () => {
   describe('#getPantheonDatabase', () => {
     it('should default to pantheon-mariadb 10.3 when database is not set', () => {
-      getPantheonDatabase(undefined).should.deep.equal({engine: 'mariadb', type: 'pantheon-mariadb:10.3', cnf: 'mysql.cnf'});
+      getPantheonDatabase(undefined).should.deep.equal({type: 'pantheon-mariadb:10.3', cnf: 'mysql.cnf'});
       getPantheonDatabase({}).type.should.equal('pantheon-mariadb:10.3');
     });
 
@@ -28,7 +28,7 @@ describe('database', () => {
 
     it('should use mysql 8.4 and the 8.4 cnf for an unquoted pantheon.yml version', () => {
       const {database} = yaml.load('database:\n  type: mysql\n  version: 8.4\n');
-      getPantheonDatabase(database).should.deep.equal({engine: 'mysql', type: 'mysql:8.4', cnf: 'mysql84.cnf'});
+      getPantheonDatabase(database).should.deep.equal({type: 'mysql:8.4', cnf: 'mysql84.cnf'});
     });
 
     it('should use mysql 8.4 on ARM too', () => {

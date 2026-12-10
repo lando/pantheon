@@ -3,9 +3,9 @@
 set -e
 
 # Get the lando logger
-PANTHEON_HELPERS_DIR=${LANDO_PANTHEON_HELPERS_DIR:-/helpers}
+PANTHEON_HELPERS_DIR="$(dirname "${BASH_SOURCE[0]}")"
 . "$PANTHEON_HELPERS_DIR/log.sh"
-. "$(dirname "${BASH_SOURCE[0]}")/pantheon-local-database.sh"
+. "$PANTHEON_HELPERS_DIR/pantheon-local-database.sh"
 
 # Set the module
 LANDO_MODULE="pantheon"
@@ -174,7 +174,8 @@ if [ "$CODE" != "none" ]; then
 fi
 
 # Push the database
-if [ "$DATABASE" != "none" ]; then (
+if [ "$DATABASE" != "none" ]; then
+(
   # Keep pipeline failure handling and temporary-file cleanup scoped to DB sync.
   set -o pipefail
   DB_DUMP=$(mktemp)
@@ -196,7 +197,8 @@ if [ "$DATABASE" != "none" ]; then (
   # Do not send a partial local dump to Pantheon if mysqldump fails.
   mysqldump "${PANTHEON_LOCAL_DATABASE_ARGS[@]}" -u pantheon -ppantheon -h database --no-autocommit --single-transaction --opt -Q pantheon > "$DB_DUMP"
   cat "$DB_DUMP" | eval "$REMOTE_CONNECTION"
-) fi
+)
+fi
 
 # Push the files
 if [ "$FILES" != "none" ]; then

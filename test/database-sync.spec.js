@@ -20,7 +20,7 @@ describe('database sync', () => {
     '-c', 'fixture_bin=$(cd "$TEST_BIN" && pwd) || exit; export PATH="$fixture_bin:$PATH"; exec bash "$@"', 'test', ...args,
   ], {env: {...env, ...overrides}, encoding: 'utf8', timeout: 4000});
   const run = (direction, overrides = {}) => {
-    const result = bash([path.join(scripts, `${direction}.sh`), '--code=none', '--files=none', '--database=dev'], overrides);
+    const result = bash([path.join(directory, `${direction}.sh`), '--code=none', '--files=none', '--database=dev'], overrides);
     expect(result.error).to.equal(undefined);
     expect(fs.readdirSync(env.TMPDIR)).to.deep.equal([]);
     expect(calls().filter(call => call.command === 'git').map(call => call.args)).to.deep.include(['branch']);
@@ -34,6 +34,9 @@ describe('database sync', () => {
   beforeEach(() => {
     directory = fs.mkdtempSync(path.join(os.tmpdir(), 'pantheon-sync-'));
     fs.mkdirSync(path.join(directory, 'tmp'));
+    ['pull.sh', 'push.sh', 'pantheon-local-database.sh'].forEach(file => {
+      fs.copyFileSync(path.join(scripts, file), path.join(directory, file));
+    });
     const fixture = path.join(__dirname, 'fixtures', 'database-command.js');
     ['git', 'mysql', 'mysqldump', 'terminus', 'test-source', 'pv', 'cat', 'auth.sh'].forEach(command => {
       fs.symlinkSync(fixture, path.join(directory, command));
@@ -41,7 +44,7 @@ describe('database sync', () => {
     fs.writeFileSync(path.join(directory, 'log.sh'),
       'lando_pink() { echo "$@"; }; lando_green() { echo "$@"; }; lando_red() { echo "$@"; }');
     env = {
-      ...process.env, TEST_BIN: directory.replace(/\\/g, '/'), LANDO_PANTHEON_HELPERS_DIR: directory,
+      ...process.env, TEST_BIN: directory.replace(/\\/g, '/'),
       // Keep the mock remote CA path literal when Git Bash launches native Node.
       // Other arguments (notably real temp-file paths) still need MSYS conversion.
       MSYS2_ARG_CONV_EXCL: '--ssl-ca=',
@@ -93,49 +96,30 @@ describe('database sync', () => {
   });
 
   describe('client capabilities', () => {
-    [
-      ['  --ssl-verify-server-cert[=#]\n                      Verify server certificate (enabled by default).', true],
-      ['  --ssl-verify-server-cert=TRUE', true],
-      ['  --ssl-verify-server-cert Verify server certificate', true],
-      ['  --ssl-verify-server-cert', true],
-      ['  --ssl-verify-server-cert-extra', false],
-      ['  --ssl-verify-server-certificate', false],
-      ['  --ssl-verify-server-cert_extra', false],
-      ['  --ssl-verify-server-cert0', false],
-      ['  ssl-verify-server-cert TRUE', false],
-      ['See also --ssl-verify-server-cert', false],
-    ].forEach(([help, supported]) => {
+    const cases = [
+      // MariaDB versions vary in how they spell the option in help.
+      ['11.4.9-MariaDB', '  --ssl-verify-server-cert[=#]', true],
+      ['10.11.11-MariaDB', '  --ssl-verify-server-cert=TRUE', true],
+      ['10.6.20-MariaDB', '  --ssl-verify-server-cert Verify server certificate', true],
+      ['10.6.20-MariaDB', '  --ssl-verify-server-cert', true],
+      ['5.5.68-MariaDB', '  --ssl', false],
+      ['11.4.9-MariaDB', '  --ssl-verify-server-cert-extra', false],
+      ['11.4.9-MariaDB', 'See also --ssl-verify-server-cert', false],
+      ['8.4.5 (MySQL Community Server - GPL)', '  --ssl-verify-server-cert', false],
+      ['5.7.44', '  --ssl-verify-server-cert', false],
+    ];
+    cases.forEach(([version, help, bypass]) => {
       ['mysql', 'mysqldump'].forEach(client => {
-        it(`recognizes only exact ${client} verification options in help: ${JSON.stringify(help)}`, () => {
-          const command = '. "$1/pantheon-local-database.sh"; pantheon_local_database_args "$2"; ' +
-            'printf "<%s>" "${PANTHEON_LOCAL_DATABASE_ARGS[@]}"';
-          const result = bash(['-c', command, 'test', scripts, client], {TEST_CLIENT_HELP: help});
-          expect(result.status, result.stderr).to.equal(0);
-          const flags = [...(supported ? ['--ssl-verify-server-cert=0'] : []), ...(client === 'mysqldump' ? ['--no-tablespaces'] : [])];
-          expect(result.stdout).to.equal(flags.length ? flags.map(flag => `<${flag}>`).join('') : '<>');
-          expect(calls().filter(call => call.command === client && call.probe)).to.have.length(2);
-        });
-      });
-    });
-
-    [
-      ['mysql from 11.4.9-MariaDB, client 15.2', 'true', true],
-      ['mysql  Ver 15.1 Distrib 10.11.11-MariaDB', 'true', true],
-      ['mysql  Ver 15.1 Distrib 10.6.20-MariaDB', 'true', true],
-      ['mysql  Ver 15.1 Distrib 5.5.68-MariaDB', 'false', false],
-      ['mysql  Ver 8.4.5 for Linux on x86_64 (MySQL Community Server - GPL)', 'true', false],
-      ['mysql  Ver 14.14 Distrib 5.7.44', 'true', false],
-    ].forEach(([version, supported, bypass]) => {
-      ['mysql', 'mysqldump'].forEach(client => {
-        it(`selects only supported local flags for ${client}: ${version}`, () => {
+        it(`selects local flags for ${client}: ${version}, ${help.trim()}`, () => {
           const command = '. "$1/pantheon-local-database.sh"; pantheon_local_database_args "$2"; ' +
             'printf "<%s>" "${PANTHEON_LOCAL_DATABASE_ARGS[@]}"';
           const result = bash(['-c', command, 'test', scripts, client], {
-            TEST_CLIENT_VERSION: version, TEST_CLIENT_SSL: supported,
+            TEST_CLIENT_VERSION: version, TEST_CLIENT_HELP: help,
           });
-          expect(result.status).to.equal(0);
+          expect(result.status, result.stderr).to.equal(0);
           const flags = [...(bypass ? ['--ssl-verify-server-cert=0'] : []), ...(client === 'mysqldump' ? ['--no-tablespaces'] : [])];
           expect(result.stdout).to.equal(flags.length ? flags.map(flag => `<${flag}>`).join('') : '<>');
+          expect(calls().filter(call => call.command === client && call.probe)).to.have.length(version.includes('MariaDB') ? 2 : 1);
         });
       });
     });

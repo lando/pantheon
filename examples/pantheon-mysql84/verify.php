@@ -1,27 +1,21 @@
 <?php
 
 // Use the credentials injected by the Pantheon recipe, not a root connection.
-$localPantheon = [
-    'host' => getenv('DB_HOST'),
-    'port' => getenv('DB_PORT'),
-    'database' => getenv('DB_NAME'),
-    'username' => getenv('DB_USER'),
-    'password' => getenv('DB_PASSWORD'),
-];
-if ($localPantheon !== [
-    'host' => 'database',
-    'port' => '3306',
-    'database' => 'pantheon',
-    'username' => 'pantheon',
-    'password' => 'pantheon',
-]) {
-    throw new RuntimeException('Unexpected local Pantheon credentials');
+foreach ([
+    'DB_HOST' => 'database',
+    'DB_PORT' => '3306',
+    'DB_NAME' => 'pantheon',
+    'DB_USER' => 'pantheon',
+    'DB_PASSWORD' => 'pantheon',
+] as $key => $value) {
+    if (getenv($key) !== $value) {
+        throw new RuntimeException('Unexpected local Pantheon setting: ' . $key);
+    }
 }
 $pdo = new PDO(
-    sprintf('mysql:host=%s;port=%s;dbname=%s;charset=utf8mb4',
-        $localPantheon['host'], $localPantheon['port'], $localPantheon['database']),
-    $localPantheon['username'],
-    $localPantheon['password'],
+    'mysql:host=' . getenv('DB_HOST') . ';port=' . getenv('DB_PORT') . ';dbname=' . getenv('DB_NAME') . ';charset=utf8mb4',
+    getenv('DB_USER'),
+    getenv('DB_PASSWORD'),
     [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]
 );
 $expected = ['1' => 'Pantheon café 🌈', '2' => 'MySQL 日本語 🚀'];
