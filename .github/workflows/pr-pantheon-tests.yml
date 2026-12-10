@@ -9,31 +9,39 @@ on:
         required: true
         default: '3-edge'
         type: string
+      run-remote-tests:
+        description: 'Allow tests that modify shared Pantheon sites and SSH keys'
+        required: false
+        default: false
+        type: boolean
 
 jobs:
   leia-tests:
     runs-on: ${{ matrix.os }}
     env:
       TERM: xterm
-      PANTHEON_MACHINE_TOKEN: ${{ secrets.PANTHEON_MACHINE_TOKEN }}
     strategy:
       fail-fast: false
       matrix:
-        leia-test:
-          - examples/drupal7
-          - examples/drupal9
-          - examples/drupal10
-          - examples/drupal11
-          - examples/init
-          - examples/pantheon-downstreamer-1
-          - examples/pantheon-downstreamer-2
-          - examples/pantheon-drush-uri
-          - examples/pantheon-php-warning
-          - examples/pantheon-mysql84
-          - examples/frontend-build
-          - examples/wordpress
-          - examples/wordpressnetworkdomain
-          # - examples/wordpressnetworkfolder
+        # Automatic/default runs cover only the credential-free local fixture.
+        # Additional cells exist only after explicit manual consent, not as skipped jobs.
+        leia-test: >-
+          ${{ fromJSON(github.event_name == 'workflow_dispatch' && inputs.run-remote-tests &&
+          '[
+          "examples/drupal7",
+          "examples/drupal9",
+          "examples/drupal10",
+          "examples/drupal11",
+          "examples/init",
+          "examples/pantheon-downstreamer-1",
+          "examples/pantheon-downstreamer-2",
+          "examples/pantheon-drush-uri",
+          "examples/pantheon-php-warning",
+          "examples/pantheon-mysql84",
+          "examples/frontend-build",
+          "examples/wordpress",
+          "examples/wordpressnetworkdomain"
+          ]' || '["examples/pantheon-mysql84"]') }}
         lando-version:
           - 3-edge
           - 3-stable
@@ -91,6 +99,13 @@ jobs:
           echo "Sleeping ${DELAY}s before starting (key: $KEY)"
           sleep "$DELAY"
       - name: Run Leia Tests
+        env:
+          # Never pass the machine token to local cells or automatic runs.
+          PANTHEON_MACHINE_TOKEN: >-
+            ${{ github.event_name == 'workflow_dispatch' && inputs.run-remote-tests &&
+            contains(fromJSON('["examples/drupal7", "examples/drupal9", "examples/drupal10", "examples/drupal11",
+            "examples/init", "examples/wordpress", "examples/wordpressnetworkdomain"]'), matrix.leia-test) &&
+            secrets.PANTHEON_MACHINE_TOKEN || '' }}
         uses: lando/run-leia-action@v2
         with:
           # Match the lockfile when the production-only install omits local Leia.
