@@ -39,7 +39,7 @@ describe('Workflow safety', () => {
     assert.strictEqual(input.default, false);
     assert.deepStrictEqual(matrix['leia-test'], [
       'examples/pantheon-downstreamer-1', 'examples/pantheon-downstreamer-2',
-      'examples/pantheon-drush-uri', 'examples/pantheon-php-warning', 'examples/frontend-build',
+      'examples/pantheon-drush-uri', 'examples/pantheon-php-warning', 'examples/frontend-build', 'examples/pantheon-mysql84',
     ]);
     // Assert the gate and parse only the literal JSON, not executable expressions.
     const prefix = '${{ fromJSON(' + optIn + ' && \'';

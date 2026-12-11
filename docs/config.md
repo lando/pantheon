@@ -52,6 +52,22 @@ search:
 
 Supported Solr versions: `8` and `9`.
 
+### MySQL 8.4
+
+Lando uses MariaDB unless your `pantheon.yml` asks for [MySQL 8.4](https://docs.pantheon.io/guides/mariadb-mysql/mysql-84):
+
+```yaml
+database:
+  type: mysql
+  version: 8.4
+```
+
+MySQL `8.4` is the only supported MySQL version and requires both settings above. Older appserver database clients may need updating for commands other than `lando pull` and `lando push`.
+
+::: warning
+Lando does not migrate your local database when you switch engines. Back up any local data you need, run `lando destroy` and `lando start`, then reimport your database or run `lando pull --code=none --files=none`.
+:::
+
 ## Frontend builds
 
 If your `pantheon.yml` has a [`frontend_build`](https://docs.pantheon.io/frontend-builds) block, Lando starts an invisible Node sidecar and runs the same install + build as Pantheon. You do not need extra Node config in your Landofile.
@@ -90,7 +106,7 @@ web_docroot: true
 By default, Lando will spin up a **very close** approximation of the Pantheon stack:
 
 * [php appserver served by nginx](https://docs.pantheon.io/application-containers)
-* [mariadb database](https://pantheon.io/blog/using-mariadb-mysql-replacement)
+* [mariadb database](https://pantheon.io/blog/using-mariadb-mysql-replacement), or [mysql 8.4](https://docs.pantheon.io/guides/mariadb-mysql/mysql-84) if your `pantheon.yml` asks for it
 * [redis cache](https://docs.pantheon.io/object-cache)
 * [solr index](https://docs.pantheon.io/pantheon-search/solr)
 * [varnish edge](https://docs.pantheon.io/caching-advanced-topics)

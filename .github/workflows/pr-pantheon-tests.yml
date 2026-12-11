@@ -34,6 +34,7 @@ jobs:
           - examples/pantheon-drush-uri
           - examples/pantheon-php-warning
           - examples/frontend-build
+          - examples/pantheon-mysql84
         include: >-
           ${{ fromJSON(github.event_name == 'workflow_dispatch' && inputs.run-remote-tests &&
           '[
@@ -83,9 +84,16 @@ jobs:
             setup.skipCommonPlugins=true
             setup.plugins.@lando/pantheon=/home/runner/work/pantheon/pantheon
           telemetry: false
+      - name: Install MySQL service (3-stable)
+        id: mysql-stable
+        if: steps.setup-stable.outcome == 'success' && matrix.leia-test == 'examples/pantheon-mysql84'
+        continue-on-error: true
+        run: lando plugin-add @lando/mysql@1.6.0
       - name: Run Leia Tests (3-stable)
         id: tests-stable
-        if: steps.setup-stable.outcome == 'success'
+        if: >-
+          steps.setup-stable.outcome == 'success' &&
+          (matrix.leia-test != 'examples/pantheon-mysql84' || steps.mysql-stable.outcome == 'success')
         continue-on-error: true
         env:
           PANTHEON_MACHINE_TOKEN: ${{ matrix.remote && github.event_name == 'workflow_dispatch' && inputs.run-remote-tests && secrets.PANTHEON_MACHINE_TOKEN || '' }}
@@ -109,9 +117,16 @@ jobs:
             setup.skipCommonPlugins=true
             setup.plugins.@lando/pantheon=/home/runner/work/pantheon/pantheon
           telemetry: false
+      - name: Install MySQL service (3-edge)
+        id: mysql-edge
+        if: steps.setup-edge.outcome == 'success' && matrix.leia-test == 'examples/pantheon-mysql84'
+        continue-on-error: true
+        run: lando plugin-add @lando/mysql@1.6.0
       - name: Run Leia Tests (3-edge)
         id: tests-edge
-        if: steps.setup-edge.outcome == 'success'
+        if: >-
+          steps.setup-edge.outcome == 'success' &&
+          (matrix.leia-test != 'examples/pantheon-mysql84' || steps.mysql-edge.outcome == 'success')
         continue-on-error: true
         env:
           PANTHEON_MACHINE_TOKEN: ${{ matrix.remote && github.event_name == 'workflow_dispatch' && inputs.run-remote-tests && secrets.PANTHEON_MACHINE_TOKEN || '' }}

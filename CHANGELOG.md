@@ -4,6 +4,7 @@
 * Updated to [@lando/solr@1.6.0](https://github.com/lando/solr/releases/tag/v1.6.0)
 * Updated PHP `8.2`–`8.5` appserver bases to `fpm-7` and added minimum PHP version build checks [#373](https://github.com/lando/pantheon/pull/373)
 * Changed PHP `8.3`–`8.5` appservers to OpenJDK `21` for Debian trixie; hosted Pantheon runtime compatibility remained unverified [#373](https://github.com/lando/pantheon/pull/373)
+* Added MySQL `8.4` support [#374](https://github.com/lando/pantheon/issues/374)
 
 ## v1.15.0 - [August 20, 2026](https://github.com/lando/pantheon/releases/tag/v1.15.0)
 
