@@ -165,17 +165,20 @@ describe('database sync', () => {
   });
 
   [true, false].forEach(mysqlIsMariaDB => {
-    it(`probes mysql and mysqldump independently when only ${mysqlIsMariaDB ? 'mysql' : 'mysqldump'} is MariaDB`, () => {
-      const maria = 'mysql from 11.4.9-MariaDB, client 15.2';
-      const oracle = 'mysql Ver 8.4.5 (MySQL Community Server - GPL)';
-      const versions = {
-        TEST_MYSQL_VERSION: mysqlIsMariaDB ? maria : oracle,
-        TEST_MYSQLDUMP_VERSION: mysqlIsMariaDB ? oracle : maria,
-      };
-      expect(run('pull', versions).status).to.equal(0);
-      expect(run('push', versions).status).to.equal(0);
-      calls().filter(call => !call.probe && !call.remote && ['mysql', 'mysqldump'].includes(call.command)).forEach(call => {
-        expect(call.args.includes('--ssl-verify-server-cert=0')).to.equal(call.command === 'mysql' ? mysqlIsMariaDB : !mysqlIsMariaDB);
+    ['pull', 'push'].forEach(direction => {
+      it(`${direction}: probes clients independently when only ${mysqlIsMariaDB ? 'mysql' : 'mysqldump'} is MariaDB`, () => {
+        const maria = 'mysql from 11.4.9-MariaDB, client 15.2';
+        const oracle = 'mysql Ver 8.4.5 (MySQL Community Server - GPL)';
+        const versions = {
+          TEST_MYSQL_VERSION: mysqlIsMariaDB ? maria : oracle,
+          TEST_MYSQLDUMP_VERSION: mysqlIsMariaDB ? oracle : maria,
+        };
+        expect(run(direction, versions).status).to.equal(0);
+        const local = calls().filter(call => !call.probe && !call.remote && ['mysql', 'mysqldump'].includes(call.command));
+        expect(local.map(call => call.command)).to.include(direction === 'pull' ? 'mysql' : 'mysqldump');
+        local.forEach(call => {
+          expect(call.args.includes('--ssl-verify-server-cert=0')).to.equal(call.command === 'mysql' ? mysqlIsMariaDB : !mysqlIsMariaDB);
+        });
       });
     });
   });
