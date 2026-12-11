@@ -1,5 +1,7 @@
 ## {{ UNRELEASED_VERSION }} - [{{ UNRELEASED_DATE }}]({{ UNRELEASED_LINK }})
 
+* Updated to [@lando/redis@1.3.0](https://github.com/lando/redis/releases/tag/v1.3.0)
+* Updated to [@lando/solr@1.6.0](https://github.com/lando/solr/releases/tag/v1.6.0)
 * Updated PHP `8.2`–`8.5` appserver bases to `fpm-7` and added minimum PHP version build checks [#373](https://github.com/lando/pantheon/pull/373)
 * Changed PHP `8.3`–`8.5` appservers to OpenJDK `21` for Debian trixie; hosted Pantheon runtime compatibility remained unverified [#373](https://github.com/lando/pantheon/pull/373)
 
