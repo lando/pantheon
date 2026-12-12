@@ -1,5 +1,7 @@
 ## {{ UNRELEASED_VERSION }} - [{{ UNRELEASED_DATE }}]({{ UNRELEASED_LINK }})
 
+## v1.16.0 - [December 12, 2026](https://github.com/lando/pantheon/releases/tag/v1.16.0)
+
 * Updated to [@lando/redis@1.3.0](https://github.com/lando/redis/releases/tag/v1.3.0)
 * Updated to [@lando/solr@1.6.0](https://github.com/lando/solr/releases/tag/v1.6.0)
 * Updated PHP `8.2`–`8.5` appservers to use the patched `fpm-7` images [#373](https://github.com/lando/pantheon/pull/373)
