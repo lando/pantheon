@@ -20,12 +20,15 @@ describe('Workflow safety', () => {
   const matrix = job.strategy.matrix;
   const optIn = 'github.event_name == \'workflow_dispatch\' && inputs.run-remote-tests';
 
-  it('only publishes images on main pushes', () => {
+  it('only publishes images from main', () => {
     const images = workflow('build-pantheon-images.yml');
     const steps = images.jobs.buildx.steps;
-    const gate = 'github.event_name == \'push\' && github.ref == \'refs/heads/main\'';
+    const gate = 'github.ref == \'refs/heads/main\' && (github.event_name == \'push\'' +
+      ' || github.event_name == \'schedule\' || github.event_name == \'workflow_dispatch\')';
     assert.deepStrictEqual(images.on.push.branches, ['main']);
     assert(Object.hasOwn(images.on, 'pull_request'));
+    assert(Object.hasOwn(images.on, 'workflow_dispatch'));
+    assert.deepStrictEqual(images.on.schedule, [{cron: '0 3 * * 1'}]);
     assert.strictEqual(steps.find(step => step.uses && step.uses.startsWith('docker/login-action@')).if, gate);
     const build = steps.find(step => step.uses && step.uses.startsWith('docker/build-push-action@'));
     assert.strictEqual(build.with.push, '${{ ' + gate + ' }}');
