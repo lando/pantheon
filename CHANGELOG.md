@@ -1,5 +1,6 @@
 ## {{ UNRELEASED_VERSION }} - [{{ UNRELEASED_DATE }}]({{ UNRELEASED_LINK }})
 
+* Updated to [@lando/redis@1.4.0](https://github.com/lando/redis/releases/tag/v1.4.0) for Redis 8.4/8.6 support
 * Fixed false-positive legacy version warnings for Pantheon Redis `6` and MariaDB `10.3`/`10.4`
 
 ## v1.16.0 - [December 12, 2026](https://github.com/lando/pantheon/releases/tag/v1.16.0)

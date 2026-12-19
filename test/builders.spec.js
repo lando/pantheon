@@ -28,9 +28,10 @@ const buildService = (builder, options) => {
 describe('pantheon service builders', () => {
   describe('pantheon-redis', () => {
     it('should not treat Pantheon Redis 6 as legacy', () => {
-      LandoRedis.config.legacy.should.include('6');
+      LandoRedis.config.legacy.should.include('6.0');
       pantheonRedis.config.legacy.should.not.include('6');
       pantheonRedis.config.legacy.should.not.include('6.0');
+      pantheonRedis.config.legacy.should.not.include('6.2');
     });
 
     it('should still treat Redis 2.8 as legacy', () => {
