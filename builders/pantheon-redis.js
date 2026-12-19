@@ -5,7 +5,7 @@ const LandoRedis = require('@lando/redis/builders/redis.js');
 const withoutLegacy = require('../utils/without-legacy');
 
 // Pantheon Object Cache is Redis 6.2 (or 2.8). Redis 6 is current, not legacy.
-const config = withoutLegacy(LandoRedis.config, ['6', '6.2', '6.0']);
+const config = withoutLegacy(LandoRedis.config, ['6', '6.2']);
 
 // Builder
 module.exports = {
