@@ -1,7 +1,8 @@
 # CI safety
 
 Pull requests build all images for amd64 and arm64 without DockerHub login or
-publishing. Only pushes to `main` publish the existing image tags.
+publishing. Pushes to `main`, the Monday 03:00 UTC schedule, and manual
+`workflow_dispatch` runs on `main` publish the existing image tags.
 
 Pantheon Tests automatically runs the credential-free local fixtures on both
 Lando stable and edge. To also test shared Pantheon sites, select
