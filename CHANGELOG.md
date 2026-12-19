@@ -1,6 +1,6 @@
 ## {{ UNRELEASED_VERSION }} - [{{ UNRELEASED_DATE }}]({{ UNRELEASED_LINK }})
 
-* Updated to [@lando/php@1.13.1](https://github.com/lando/php/releases/tag/v1.13.1) to fix MariaDB 11 client TLS errors with `--defaults-file`
+* Updated to [@lando/php@1.13.1](https://github.com/lando/php/releases/tag/v1.13.1)
 
 ## v1.16.1 - [December 19, 2026](https://github.com/lando/pantheon/releases/tag/v1.16.1)
 
